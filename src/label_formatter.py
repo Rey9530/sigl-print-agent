@@ -1,0 +1,146 @@
+"""
+Formateador de etiquetas para impresion
+"""
+
+import logging
+from datetime import datetime
+from typing import Optional
+
+logger = logging.getLogger("LabelFormatter")
+
+
+class LabelFormatter:
+    """Formatea los datos de la etiqueta para diferentes tipos de impresoras"""
+
+    def __init__(self, width: int = 32):
+        """
+        Args:
+            width: Ancho de la etiqueta en caracteres (para impresoras de 58mm usa 32,
+                   para 80mm usa 48)
+        """
+        self.width = width
+
+    def format_label(
+        self,
+        codigo_rastreo: str,
+        cliente: Optional[str] = None,
+        telefono: Optional[str] = None,
+        destino: Optional[str] = None,
+        vendedor: Optional[str] = None,
+        punto_nombre: Optional[str] = None,
+        fecha: Optional[str] = None,
+    ) -> dict:
+        """
+        Formatea los datos para imprimir la etiqueta.
+
+        Retorna un diccionario con:
+        - text_lines: Lista de lineas de texto
+        - barcode: Codigo para el codigo de barras
+        - qr_code: Codigo para QR (opcional)
+        """
+        # Formatear fecha
+        if fecha:
+            try:
+                dt = datetime.fromisoformat(fecha.replace("Z", "+00:00"))
+                fecha_formateada = dt.strftime("%d/%m/%Y %H:%M")
+            except (ValueError, AttributeError):
+                fecha_formateada = fecha
+        else:
+            fecha_formateada = datetime.now().strftime("%d/%m/%Y %H:%M")
+
+        # Construir lineas de texto
+        lines = []
+
+        # Encabezado
+        lines.append(self._center("=" * self.width))
+        lines.append(self._center("SIGL ENCOMIENDAS"))
+        if punto_nombre:
+            lines.append(self._center(punto_nombre))
+        lines.append(self._center("-" * self.width))
+
+        # Codigo de rastreo destacado
+        lines.append("")
+        lines.append(self._center(f"*** {codigo_rastreo} ***"))
+        lines.append("")
+
+        # Datos del paquete
+        if cliente:
+            lines.append(f"Cliente: {self._truncate(cliente, self.width - 9)}")
+        if telefono:
+            lines.append(f"Tel: {telefono}")
+        if destino:
+            lines.append(f"Destino: {self._truncate(destino, self.width - 9)}")
+        if vendedor:
+            lines.append(f"Vendedor: {self._truncate(vendedor, self.width - 10)}")
+
+        # Pie
+        lines.append(self._center("-" * self.width))
+        lines.append(self._center(fecha_formateada))
+        lines.append(self._center("=" * self.width))
+        lines.append("")  # Linea en blanco al final
+
+        return {
+            "text_lines": lines,
+            "barcode": codigo_rastreo,
+            "barcode_type": "CODE128",
+            "qr_code": codigo_rastreo,
+        }
+
+    def _center(self, text: str) -> str:
+        """Centra el texto al ancho de la etiqueta"""
+        return text.center(self.width)
+
+    def _truncate(self, text: str, max_length: int) -> str:
+        """Trunca el texto si excede el largo maximo"""
+        if len(text) <= max_length:
+            return text
+        return text[: max_length - 3] + "..."
+
+    def format_zpl(
+        self,
+        codigo_rastreo: str,
+        cliente: Optional[str] = None,
+        telefono: Optional[str] = None,
+        destino: Optional[str] = None,
+        vendedor: Optional[str] = None,
+        punto_nombre: Optional[str] = None,
+        fecha: Optional[str] = None,
+    ) -> str:
+        """
+        Genera codigo ZPL para impresoras Zebra.
+        Las coordenadas estan calibradas para etiquetas de 50x25mm
+        """
+        # Formatear fecha
+        if fecha:
+            try:
+                dt = datetime.fromisoformat(fecha.replace("Z", "+00:00"))
+                fecha_formateada = dt.strftime("%d/%m/%Y %H:%M")
+            except (ValueError, AttributeError):
+                fecha_formateada = fecha
+        else:
+            fecha_formateada = datetime.now().strftime("%d/%m/%Y %H:%M")
+
+        # Limpiar valores None
+        cliente = cliente or ""
+        telefono = telefono or ""
+        destino = destino or ""
+        vendedor = vendedor or ""
+        punto_nombre = punto_nombre or "SIGL"
+
+        # Construir ZPL
+        zpl = f"""^XA
+^FO20,20^A0N,30,30^FDSIGL ENCOMIENDAS^FS
+^FO20,55^A0N,20,20^FD{punto_nombre[:20]}^FS
+^FO20,85^GB360,2,2^FS
+^FO100,100^A0N,50,50^FD{codigo_rastreo}^FS
+^FO60,160^BY2
+^BCN,80,Y,N,N
+^FD{codigo_rastreo}^FS
+^FO20,260^A0N,20,20^FDCliente: {cliente[:25]}^FS
+^FO20,285^A0N,20,20^FDTel: {telefono}^FS
+^FO20,310^A0N,20,20^FDDestino: {destino[:25]}^FS
+^FO20,335^A0N,20,20^FDVendedor: {vendedor[:25]}^FS
+^FO20,365^GB360,2,2^FS
+^FO120,380^A0N,18,18^FD{fecha_formateada}^FS
+^XZ"""
+        return zpl

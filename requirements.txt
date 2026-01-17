@@ -1,0 +1,16 @@
+# Dependencias del Print Agent para SIGL Encomiendas
+
+# Cliente Socket.IO para comunicacion WebSocket
+python-socketio[client]==5.11.0
+
+# Libreria para impresoras termicas ESC/POS
+python-escpos==3.1
+
+# Parser de archivos YAML
+PyYAML==6.0.1
+
+# Procesamiento de imagenes (para codigo de barras)
+pillow==10.2.0
+
+# Comunicacion serial (opcional, para impresoras por puerto COM)
+pyserial==3.5
