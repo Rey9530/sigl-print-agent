@@ -10,6 +10,9 @@ Agente de impresion automatica de etiquetas para el sistema logistico de encomie
 - **Multiples tipos de conexion** - USB, Serial (COM/ttyUSB) y Network (TCP/IP)
 - **Modo simulacion** - Ejecuta sin impresora real para pruebas y desarrollo
 - **Logging configurable** - Niveles DEBUG, INFO, WARNING, ERROR con salida a archivo
+- **Configurador visual** - Interfaz web y CLI para configuracion facil
+- **Deteccion automatica** - Busqueda automatica de impresoras USB y puertos seriales
+- **Restaurar configuracion** - Opcion para volver a valores por defecto con backup automatico
 
 ## Requisitos
 
@@ -61,7 +64,91 @@ El instalador:
 3. Instala las dependencias desde `requirements.txt`
 4. Muestra instrucciones para configurar permisos (Linux)
 
-## Configuracion
+## Configurador
+
+El agente incluye un configurador visual que facilita la configuracion inicial y modificaciones posteriores.
+
+### Ejecutar el Configurador
+
+**Linux/macOS:**
+```bash
+./configure.sh
+```
+
+**Windows:**
+```batch
+configure.bat
+```
+
+### Modos de Configuracion
+
+Al ejecutar el configurador, se presenta un menu con tres opciones:
+
+```
+Seleccione el modo de configuracion:
+
+  1. Interfaz Web (recomendado)
+     Abre una pagina web con formulario visual
+
+  2. CLI Interactivo
+     Asistente paso a paso en terminal
+
+  3. Restaurar valores por defecto
+     Restaura la configuracion original
+```
+
+### Interfaz Web
+
+La interfaz web ofrece:
+- Formulario visual intuitivo
+- Deteccion automatica de impresoras USB
+- Deteccion de puertos seriales disponibles
+- Prueba de conexion a la impresora
+- Opciones avanzadas (reintentos, logging)
+- Boton para restaurar valores por defecto
+
+### CLI Interactivo
+
+El asistente CLI guia paso a paso:
+1. Configuracion del servidor (URL, namespace)
+2. Punto de servicio (ID)
+3. Tipo y conexion de impresora
+4. Prueba de conexion (opcional)
+5. Guardar configuracion
+
+### Opciones de Linea de Comandos
+
+```bash
+./configure.sh [opcion]
+
+Opciones:
+  --cli, -c    Usar wizard CLI directamente
+  --web, -w    Usar interfaz web directamente
+  --reset, -r  Restaurar configuracion por defecto
+  --help, -h   Mostrar ayuda
+```
+
+### Restaurar Configuracion
+
+Si algo falla o desea empezar de cero:
+
+**Desde el menu:**
+- Seleccionar opcion 3 en el menu principal
+
+**Desde linea de comandos:**
+```bash
+./configure.sh --reset
+```
+
+**Desde interfaz web:**
+- Click en boton "Restaurar Valores por Defecto"
+
+Al restaurar:
+- Se crea un backup automatico (`config.yaml.backup`)
+- Se restaura desde `config.yaml.default`
+- En la web, el formulario se actualiza con los valores restaurados
+
+## Configuracion Manual
 
 Edite el archivo `config/config.yaml` con la configuracion de su entorno:
 
@@ -218,9 +305,12 @@ El agente escucha eventos en el canal `punto:{id}:imprimir-etiqueta` con el sigu
 ```
 print-agent/
 ├── config/
-│   └── config.yaml          # Configuracion del agente
+│   ├── config.yaml          # Configuracion del agente
+│   └── config.yaml.default  # Valores por defecto (inmutable)
 ├── src/
 │   ├── main.py              # Punto de entrada principal
+│   ├── config_schema.py     # Esquemas de validacion (Pydantic)
+│   ├── printer_discovery.py # Deteccion de impresoras
 │   ├── websocket_client.py  # Cliente Socket.IO
 │   ├── print_queue.py       # Cola de impresion con reintentos
 │   ├── label_formatter.py   # Formateador de etiquetas
@@ -229,11 +319,21 @@ print-agent/
 │       ├── base_printer.py  # Clase base abstracta
 │       ├── escpos_printer.py # Implementacion ESC/POS
 │       └── zebra_printer.py  # Implementacion Zebra ZPL
+├── tools/
+│   ├── configure.py         # Configurador principal
+│   ├── web_config.py        # Servidor web de configuracion
+│   └── templates/
+│       └── config.html      # Interfaz web del configurador
 ├── requirements.txt         # Dependencias Python
 ├── install.sh               # Instalador Linux/macOS
 ├── install.bat              # Instalador Windows
+├── configure.sh             # Configurador Linux/macOS
+├── configure.bat            # Configurador Windows
 ├── run.sh                   # Ejecutor Linux/macOS
 ├── run.bat                  # Ejecutor Windows
+├── run-hidden.vbs           # Ejecutor sin ventana (Windows)
+├── install-autostart.bat    # Instalar inicio automatico (Windows)
+├── uninstall-autostart.bat  # Desinstalar inicio automatico (Windows)
 └── README.md                # Este archivo
 ```
 
@@ -322,9 +422,20 @@ La etiqueta ZPL esta calibrada para etiquetas de 50x25mm e incluye:
 
 ### Error: "No se encontro el archivo config/config.yaml"
 
+**Opcion 1 - Usar el configurador (recomendado):**
 ```bash
-# Crear el archivo de configuracion
-cp config/config.yaml.example config/config.yaml
+./configure.sh      # Linux/Mac
+configure.bat       # Windows
+```
+
+**Opcion 2 - Restaurar valores por defecto:**
+```bash
+./configure.sh --reset
+```
+
+**Opcion 3 - Copiar manualmente:**
+```bash
+cp config/config.yaml.default config/config.yaml
 # Editar con sus valores
 nano config/config.yaml  # Linux/Mac
 notepad config/config.yaml  # Windows
@@ -383,3 +494,44 @@ sudo udevadm trigger
 - **Windows**: `Ctrl+C` en CMD/PowerShell
 
 El agente realizara un cierre graceful, esperando que la cola de impresion se vacie.
+
+## Inicio Automatico en Windows
+
+El Print Agent puede configurarse para iniciar automaticamente cuando se enciende la PC, sin necesidad de abrir terminal manualmente.
+
+### Instalar Autostart
+
+1. Ejecute `install-autostart.bat` como **Administrador** (clic derecho > "Ejecutar como administrador")
+2. Se creara una tarea programada en Windows Task Scheduler
+3. El agente iniciara automaticamente al iniciar sesion
+
+```batch
+install-autostart.bat
+```
+
+### Verificar Instalacion
+
+1. Abra el **Programador de tareas** (Task Scheduler)
+   - Presione `Win + R`, escriba `taskschd.msc` y presione Enter
+2. Busque la tarea **"SIGL Print Agent"** en la lista
+3. Verifique que el estado sea "Listo"
+
+### Desinstalar Autostart
+
+Para desactivar el inicio automatico:
+
+```batch
+uninstall-autostart.bat
+```
+
+### Notas Importantes
+
+- El agente se ejecuta **sin ventana visible** (en segundo plano)
+- Para verificar que esta corriendo:
+  - Revise el archivo de log `print-agent.log`
+  - Pruebe enviar una impresion desde el sistema
+  - Use el Administrador de tareas para ver el proceso Python
+- Si necesita detener el agente manualmente:
+  - Abra el Administrador de tareas (`Ctrl+Shift+Esc`)
+  - Busque el proceso `python.exe` relacionado con el Print Agent
+  - Finalice el proceso

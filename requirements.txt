@@ -14,3 +14,6 @@ pillow==10.2.0
 
 # Comunicacion serial (opcional, para impresoras por puerto COM)
 pyserial==3.5
+
+# Validacion de esquema de configuracion
+pydantic>=2.0.0

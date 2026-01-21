@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIGL Print Agent - Configurador</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 700px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            color: white;
+        }
+
+        header h1 {
+            font-size: 1.8em;
+            margin-bottom: 5px;
+        }
+
+        header p {
+            opacity: 0.9;
+            font-size: 0.95em;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+
+        .card h2 {
+            font-size: 1.2em;
+            color: #444;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eee;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card h2 .icon {
+            font-size: 1.3em;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: #555;
+            font-size: 0.9em;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px 14px;
+            border: 2px solid #e1e5eb;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+        }
+
+        .form-group .hint {
+            font-size: 0.8em;
+            color: #888;
+            margin-top: 5px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .connection-options {
+            display: none;
+        }
+
+        .connection-options.active {
+            display: block;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 500;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.35);
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.45);
+        }
+
+        .btn-secondary {
+            background: #f0f2f5;
+            color: #555;
+        }
+
+        .btn-secondary:hover {
+            background: #e4e7ec;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-warning {
+            background: #ffc107;
+            color: #212529;
+        }
+
+        .btn-warning:hover {
+            background: #e0a800;
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            margin-top: 25px;
+        }
+
+        .discover-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .printer-list {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 0;
+            margin-bottom: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .printer-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .printer-item:last-child {
+            border-bottom: none;
+        }
+
+        .printer-item:hover {
+            background: #e9ecef;
+        }
+
+        .printer-item.selected {
+            background: #e3e8ff;
+            border-left: 3px solid #667eea;
+        }
+
+        .printer-item .name {
+            font-weight: 500;
+            margin-bottom: 3px;
+        }
+
+        .printer-item .details {
+            font-size: 0.85em;
+            color: #666;
+        }
+
+        .status {
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            display: block;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            display: block;
+        }
+
+        .status.info {
+            background: #e7f1ff;
+            color: #004085;
+            display: block;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #ccc;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .collapsible {
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .collapsible::after {
+            content: ' +';
+            float: right;
+            font-weight: bold;
+        }
+
+        .collapsible.active::after {
+            content: ' -';
+        }
+
+        .collapse-content {
+            display: none;
+            padding-top: 15px;
+        }
+
+        .collapse-content.show {
+            display: block;
+        }
+
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: #888;
+            font-size: 0.85em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>SIGL Print Agent</h1>
+            <p>Configurador del Sistema de Impresion</p>
+        </header>
+
+        <form id="configForm">
+            <!-- Servidor -->
+            <div class="card">
+                <h2><span class="icon">&#127760;</span> Servidor</h2>
+                <div class="form-group">
+                    <label for="serverUrl">URL del Backend</label>
+                    <input type="url" id="serverUrl" name="server_url" value="http://localhost:3000" required>
+                    <div class="hint">Direccion del servidor SIGL (ej: http://192.168.1.10:3000)</div>
+                </div>
+                <div class="form-group">
+                    <label for="namespace">Namespace WebSocket</label>
+                    <input type="text" id="namespace" name="namespace" value="/recepciones" required>
+                </div>
+            </div>
+
+            <!-- Punto de Servicio -->
+            <div class="card">
+                <h2><span class="icon">&#128205;</span> Punto de Servicio</h2>
+                <div class="form-group">
+                    <label for="puntoId">ID del Punto</label>
+                    <input type="number" id="puntoId" name="punto_id" min="1" value="1" required>
+                    <div class="hint">Numero identificador del punto de servicio (debe coincidir con la base de datos)</div>
+                </div>
+            </div>
+
+            <!-- Impresora -->
+            <div class="card">
+                <h2><span class="icon">&#128424;</span> Impresora</h2>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="printerType">Tipo de Impresora</label>
+                        <select id="printerType" name="printer_type">
+                            <option value="escpos">ESC/POS (Termicas)</option>
+                            <option value="zebra">Zebra (ZPL)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="connection">Tipo de Conexion</label>
+                        <select id="connection" name="connection">
+                            <option value="usb">USB</option>
+                            <option value="serial">Serial (COM/ttyUSB)</option>
+                            <option value="network">Red (TCP/IP)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- USB Options -->
+                <div id="usbOptions" class="connection-options active">
+                    <button type="button" class="btn btn-secondary discover-btn" onclick="discoverPrinters()">
+                        <span id="discoverSpinner" class="loading hidden"></span>
+                        <span id="discoverText">Detectar Impresoras USB</span>
+                    </button>
+
+                    <div id="printerList" class="printer-list hidden"></div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="usbVendorId">Vendor ID</label>
+                            <input type="text" id="usbVendorId" name="usb_vendor_id" value="0x04b8" placeholder="0x04b8">
+                        </div>
+                        <div class="form-group">
+                            <label for="usbProductId">Product ID</label>
+                            <input type="text" id="usbProductId" name="usb_product_id" value="0x0202" placeholder="0x0202">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Serial Options -->
+                <div id="serialOptions" class="connection-options">
+                    <button type="button" class="btn btn-secondary discover-btn" onclick="discoverSerialPorts()">
+                        <span id="serialSpinner" class="loading hidden"></span>
+                        <span id="serialText">Detectar Puertos Seriales</span>
+                    </button>
+
+                    <div id="serialList" class="printer-list hidden"></div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="serialPort">Puerto</label>
+                            <input type="text" id="serialPort" name="serial_port" value="COM1" placeholder="COM1 o /dev/ttyUSB0">
+                        </div>
+                        <div class="form-group">
+                            <label for="serialBaudrate">Velocidad (Baudios)</label>
+                            <select id="serialBaudrate" name="serial_baudrate">
+                                <option value="9600" selected>9600</option>
+                                <option value="19200">19200</option>
+                                <option value="38400">38400</option>
+                                <option value="57600">57600</option>
+                                <option value="115200">115200</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Network Options -->
+                <div id="networkOptions" class="connection-options">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="networkHost">Direccion IP</label>
+                            <input type="text" id="networkHost" name="network_host" value="192.168.1.100" placeholder="192.168.1.100">
+                        </div>
+                        <div class="form-group">
+                            <label for="networkPort">Puerto</label>
+                            <input type="number" id="networkPort" name="network_port" value="9100" min="1" max="65535">
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-secondary" onclick="testConnection()">
+                    <span id="testSpinner" class="loading hidden"></span>
+                    <span id="testText">Probar Conexion</span>
+                </button>
+                <div id="testStatus" class="status"></div>
+            </div>
+
+            <!-- Opciones Avanzadas -->
+            <div class="card">
+                <h2 class="collapsible" onclick="toggleAdvanced()">
+                    <span class="icon">&#9881;</span> Opciones Avanzadas
+                </h2>
+                <div id="advancedOptions" class="collapse-content">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="maxRetries">Max Reintentos</label>
+                            <input type="number" id="maxRetries" name="max_retries" value="3" min="0" max="10">
+                        </div>
+                        <div class="form-group">
+                            <label for="retryDelay">Delay Reintentos (ms)</label>
+                            <input type="number" id="retryDelay" name="retry_delay" value="2000" min="100" max="60000">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="logLevel">Nivel de Log</label>
+                            <select id="logLevel" name="log_level">
+                                <option value="DEBUG">DEBUG</option>
+                                <option value="INFO" selected>INFO</option>
+                                <option value="WARNING">WARNING</option>
+                                <option value="ERROR">ERROR</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="logFile">Archivo de Log</label>
+                            <input type="text" id="logFile" name="log_file" value="print-agent.log">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Status y Acciones -->
+            <div id="saveStatus" class="status"></div>
+
+            <div class="actions">
+                <button type="button" class="btn btn-warning" onclick="resetConfig()">Restaurar Valores por Defecto</button>
+                <button type="button" class="btn btn-secondary" onclick="cancelConfig()">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar Configuracion</button>
+            </div>
+        </form>
+
+        <footer>
+            SIGL Print Agent - Sistema de Impresion Automatica de Etiquetas
+        </footer>
+    </div>
+
+    <script>
+        // Cambiar opciones de conexion visibles
+        document.getElementById('connection').addEventListener('change', function() {
+            document.querySelectorAll('.connection-options').forEach(el => el.classList.remove('active'));
+            document.getElementById(this.value + 'Options').classList.add('active');
+        });
+
+        // Toggle opciones avanzadas
+        function toggleAdvanced() {
+            const header = document.querySelector('.collapsible');
+            const content = document.getElementById('advancedOptions');
+            header.classList.toggle('active');
+            content.classList.toggle('show');
+        }
+
+        // Detectar impresoras USB
+        async function discoverPrinters() {
+            const spinner = document.getElementById('discoverSpinner');
+            const text = document.getElementById('discoverText');
+            const list = document.getElementById('printerList');
+
+            spinner.classList.remove('hidden');
+            text.textContent = 'Buscando...';
+
+            try {
+                const response = await fetch('/api/discover-printers');
+                const data = await response.json();
+
+                if (data.usb && data.usb.length > 0) {
+                    list.innerHTML = data.usb.map((p, i) => `
+                        <div class="printer-item" onclick="selectPrinter(${i}, '${p.vendor_id_hex}', '${p.product_id_hex}')">
+                            <div class="name">${p.display_name}</div>
+                            <div class="details">VID: ${p.vendor_id_hex} | PID: ${p.product_id_hex}</div>
+                        </div>
+                    `).join('');
+                    list.classList.remove('hidden');
+                } else {
+                    list.innerHTML = '<div class="printer-item">No se encontraron impresoras USB</div>';
+                    list.classList.remove('hidden');
+                }
+            } catch (e) {
+                list.innerHTML = '<div class="printer-item">Error al buscar impresoras</div>';
+                list.classList.remove('hidden');
+            }
+
+            spinner.classList.add('hidden');
+            text.textContent = 'Detectar Impresoras USB';
+        }
+
+        // Seleccionar impresora USB
+        function selectPrinter(index, vendorId, productId) {
+            document.querySelectorAll('#printerList .printer-item').forEach((el, i) => {
+                el.classList.toggle('selected', i === index);
+            });
+            document.getElementById('usbVendorId').value = vendorId;
+            document.getElementById('usbProductId').value = productId;
+        }
+
+        // Detectar puertos seriales
+        async function discoverSerialPorts() {
+            const spinner = document.getElementById('serialSpinner');
+            const text = document.getElementById('serialText');
+            const list = document.getElementById('serialList');
+
+            spinner.classList.remove('hidden');
+            text.textContent = 'Buscando...';
+
+            try {
+                const response = await fetch('/api/discover-printers');
+                const data = await response.json();
+
+                if (data.serial && data.serial.length > 0) {
+                    list.innerHTML = data.serial.map((p, i) => `
+                        <div class="printer-item" onclick="selectSerialPort(${i}, '${p.device}')">
+                            <div class="name">${p.device}</div>
+                            <div class="details">${p.description || 'Puerto serial'}</div>
+                        </div>
+                    `).join('');
+                    list.classList.remove('hidden');
+                } else {
+                    list.innerHTML = '<div class="printer-item">No se encontraron puertos seriales</div>';
+                    list.classList.remove('hidden');
+                }
+            } catch (e) {
+                list.innerHTML = '<div class="printer-item">Error al buscar puertos</div>';
+                list.classList.remove('hidden');
+            }
+
+            spinner.classList.add('hidden');
+            text.textContent = 'Detectar Puertos Seriales';
+        }
+
+        // Seleccionar puerto serial
+        function selectSerialPort(index, port) {
+            document.querySelectorAll('#serialList .printer-item').forEach((el, i) => {
+                el.classList.toggle('selected', i === index);
+            });
+            document.getElementById('serialPort').value = port;
+        }
+
+        // Probar conexion
+        async function testConnection() {
+            const spinner = document.getElementById('testSpinner');
+            const text = document.getElementById('testText');
+            const status = document.getElementById('testStatus');
+
+            spinner.classList.remove('hidden');
+            text.textContent = 'Probando...';
+            status.className = 'status info';
+            status.textContent = 'Probando conexion...';
+            status.style.display = 'block';
+
+            const connection = document.getElementById('connection').value;
+            const data = { connection };
+
+            if (connection === 'usb') {
+                data.vendor_id = document.getElementById('usbVendorId').value;
+                data.product_id = document.getElementById('usbProductId').value;
+            } else if (connection === 'serial') {
+                data.port = document.getElementById('serialPort').value;
+                data.baudrate = parseInt(document.getElementById('serialBaudrate').value);
+            } else if (connection === 'network') {
+                data.host = document.getElementById('networkHost').value;
+                data.port = parseInt(document.getElementById('networkPort').value);
+            }
+
+            try {
+                const response = await fetch('/api/test-connection', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    status.className = 'status success';
+                    status.textContent = 'Conexion exitosa! La impresora esta disponible.';
+                } else {
+                    status.className = 'status error';
+                    status.textContent = 'No se pudo conectar. Verifique que la impresora este encendida y conectada.';
+                }
+            } catch (e) {
+                status.className = 'status error';
+                status.textContent = 'Error al probar conexion: ' + e.message;
+            }
+
+            spinner.classList.add('hidden');
+            text.textContent = 'Probar Conexion';
+        }
+
+        // Guardar configuracion
+        document.getElementById('configForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const status = document.getElementById('saveStatus');
+            status.className = 'status info';
+            status.textContent = 'Guardando configuracion...';
+            status.style.display = 'block';
+
+            const formData = new FormData(this);
+            const data = Object.fromEntries(formData.entries());
+
+            try {
+                const response = await fetch('/api/save-config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    status.className = 'status success';
+                    status.innerHTML = `
+                        Configuracion guardada correctamente!<br>
+                        <small>Archivo: ${result.path}</small><br><br>
+                        <strong>El servidor de configuracion se cerrara en 3 segundos.</strong><br>
+                        <small>Ejecute ./run.sh (Linux/Mac) o run.bat (Windows) para iniciar el agente.</small>
+                    `;
+
+                    // Cerrar servidor despues de 3 segundos
+                    setTimeout(async () => {
+                        try {
+                            await fetch('/api/shutdown', { method: 'POST' });
+                        } catch (e) {
+                            // Ignorar error de conexion cerrada
+                        }
+                        status.innerHTML += '<br><br><em>Puede cerrar esta ventana.</em>';
+                    }, 3000);
+                } else {
+                    status.className = 'status error';
+                    status.textContent = 'Error: ' + result.error;
+                }
+            } catch (e) {
+                status.className = 'status error';
+                status.textContent = 'Error al guardar: ' + e.message;
+            }
+        });
+
+        // Cancelar configuracion
+        async function cancelConfig() {
+            if (confirm('Cancelar configuracion?')) {
+                try {
+                    await fetch('/api/shutdown', { method: 'POST' });
+                } catch (e) {
+                    // Ignorar
+                }
+                window.close();
+            }
+        }
+
+        // Restaurar valores por defecto
+        async function resetConfig() {
+            if (!confirm('Esta seguro que desea restaurar la configuracion a valores por defecto?\n\nSe creara un backup de la configuracion actual.')) {
+                return;
+            }
+
+            const status = document.getElementById('saveStatus');
+            status.className = 'status info';
+            status.textContent = 'Restaurando configuracion...';
+            status.style.display = 'block';
+
+            try {
+                const response = await fetch('/api/reset', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    status.className = 'status success';
+                    let msg = 'Configuracion restaurada correctamente!';
+                    if (result.backup) {
+                        msg += `<br><small>Backup guardado en: ${result.backup}</small>`;
+                    }
+                    status.innerHTML = msg;
+
+                    // Actualizar formulario con valores restaurados
+                    if (result.config) {
+                        loadConfigToForm(result.config);
+                    }
+                } else {
+                    status.className = 'status error';
+                    status.textContent = 'Error: ' + result.error;
+                }
+            } catch (e) {
+                status.className = 'status error';
+                status.textContent = 'Error al restaurar: ' + e.message;
+            }
+        }
+
+        // Cargar configuracion al formulario
+        function loadConfigToForm(c) {
+            // Server
+            if (c.server) {
+                document.getElementById('serverUrl').value = c.server.url || 'http://localhost:3000';
+                document.getElementById('namespace').value = c.server.namespace || '/recepciones';
+            }
+
+            // Punto
+            if (c.punto) {
+                document.getElementById('puntoId').value = c.punto.id || 1;
+            }
+
+            // Printer
+            if (c.printer) {
+                document.getElementById('printerType').value = c.printer.type || 'escpos';
+                document.getElementById('connection').value = c.printer.connection || 'usb';
+
+                // Trigger connection change
+                document.getElementById('connection').dispatchEvent(new Event('change'));
+
+                if (c.printer.usb) {
+                    const vid = c.printer.usb.vendor_id;
+                    const pid = c.printer.usb.product_id;
+                    document.getElementById('usbVendorId').value = typeof vid === 'number' ? `0x${vid.toString(16).padStart(4, '0')}` : vid;
+                    document.getElementById('usbProductId').value = typeof pid === 'number' ? `0x${pid.toString(16).padStart(4, '0')}` : pid;
+                }
+
+                if (c.printer.serial) {
+                    document.getElementById('serialPort').value = c.printer.serial.port || 'COM1';
+                    document.getElementById('serialBaudrate').value = c.printer.serial.baudrate || 9600;
+                }
+
+                if (c.printer.network) {
+                    document.getElementById('networkHost').value = c.printer.network.host || '192.168.1.100';
+                    document.getElementById('networkPort').value = c.printer.network.port || 9100;
+                }
+            }
+
+            // Queue
+            if (c.queue) {
+                document.getElementById('maxRetries').value = c.queue.max_retries || 3;
+                document.getElementById('retryDelay').value = c.queue.retry_delay || 2000;
+            }
+
+            // Logging
+            if (c.logging) {
+                document.getElementById('logLevel').value = c.logging.level || 'INFO';
+                document.getElementById('logFile').value = c.logging.file || 'print-agent.log';
+            }
+        }
+
+        // Cargar configuracion actual si existe
+        async function loadCurrentConfig() {
+            try {
+                const response = await fetch('/api/current-config');
+                const result = await response.json();
+
+                if (result.success && result.config) {
+                    loadConfigToForm(result.config);
+                }
+            } catch (e) {
+                // Ignorar - usaremos valores por defecto
+            }
+        }
+
+        // Cargar config al iniciar
+        loadCurrentConfig();
+    </script>
+</body>
+</html>
