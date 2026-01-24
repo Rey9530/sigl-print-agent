@@ -54,9 +54,48 @@ chmod +x install.sh
 # Abrir CMD o PowerShell en el directorio
 cd print-agent
 
-# Ejecutar instalador
+# Opcion 1: Setup completo automatico (recomendado)
+setup-and-run.bat
+
+# Opcion 2: Solo instalar dependencias
 install.bat
 ```
+
+#### Script Unificado: `setup-and-run.bat`
+
+El script `setup-and-run.bat` automatiza todo el proceso de configuracion e inicio:
+
+1. **Verifica/Instala entorno** - Si no existe el entorno virtual, ejecuta `install.bat`
+2. **Configuracion** - Si no existe `config/config.yaml`, abre el configurador web automaticamente
+3. **Registra autostart** - Configura el agente para iniciar con Windows (Task Scheduler)
+4. **Inicia el agente** - Mata cualquier instancia previa y lanza el agente en segundo plano
+
+```
+Usuario ejecuta: setup-and-run.bat
+         |
+         v
+  +--------------+
+  | Existe venv? |--NO--> Ejecuta install.bat
+  +--------------+
+         |YES
+         v
+  +----------------+
+  | Existe config? |--NO--> Abre configurador web
+  +----------------+        (espera que guarde)
+         |YES
+         v
+  +------------------+
+  | Existe autostart?|--NO--> Registra en Task Scheduler
+  +------------------+
+         |YES
+         v
+  Mata agente previo (si existe)
+         |
+         v
+  Inicia agente en background
+```
+
+#### Instalador Manual: `install.bat`
 
 El instalador:
 1. Verifica que Python 3.8+ este instalado
@@ -332,6 +371,7 @@ print-agent/
 ├── run.sh                   # Ejecutor Linux/macOS
 ├── run.bat                  # Ejecutor Windows
 ├── run-hidden.vbs           # Ejecutor sin ventana (Windows)
+├── setup-and-run.bat        # Setup completo + inicio (Windows)
 ├── install-autostart.bat    # Instalar inicio automatico (Windows)
 ├── uninstall-autostart.bat  # Desinstalar inicio automatico (Windows)
 └── README.md                # Este archivo
@@ -499,7 +539,21 @@ El agente realizara un cierre graceful, esperando que la cola de impresion se va
 
 El Print Agent puede configurarse para iniciar automaticamente cuando se enciende la PC, sin necesidad de abrir terminal manualmente.
 
-### Instalar Autostart
+### Opcion Recomendada: Setup Unificado
+
+Ejecute `setup-and-run.bat` que automaticamente:
+- Instala dependencias si es necesario
+- Abre el configurador web si no hay configuracion
+- Registra el inicio automatico
+- Inicia el agente en segundo plano
+
+```batch
+setup-and-run.bat
+```
+
+### Opcion Manual: Instalar Solo Autostart
+
+Si ya tiene el agente configurado y solo quiere habilitar el inicio automatico:
 
 1. Ejecute `install-autostart.bat` como **Administrador** (clic derecho > "Ejecutar como administrador")
 2. Se creara una tarea programada en Windows Task Scheduler

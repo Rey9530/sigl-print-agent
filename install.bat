@@ -10,13 +10,44 @@ echo.
 REM Verificar si Python esta instalado
 python --version >nul 2>&1
 if errorlevel 1 (
-    echo ERROR: Python no esta instalado.
-    echo Por favor instale Python 3.8 o superior desde:
-    echo https://www.python.org/downloads/
+    echo Python no esta instalado. Instalando automaticamente...
     echo.
-    echo Asegurese de marcar "Add Python to PATH" durante la instalacion.
-    pause
-    exit /b 1
+
+    REM Descargar instalador de Python
+    echo Descargando Python 3.11.9...
+    powershell -Command "Invoke-WebRequest -Uri 'https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe' -OutFile '%TEMP%\python-installer.exe'"
+    if errorlevel 1 (
+        echo ERROR: No se pudo descargar Python.
+        pause
+        exit /b 1
+    )
+
+    REM Instalar Python silenciosamente
+    echo Instalando Python (esto puede tardar unos minutos^)...
+    %TEMP%\python-installer.exe /quiet InstallAllUsers=0 PrependPath=1 Include_test=0
+    if errorlevel 1 (
+        echo ERROR: Fallo la instalacion de Python.
+        pause
+        exit /b 1
+    )
+
+    REM Actualizar PATH en la sesion actual
+    for /f "tokens=2*" %%a in ('reg query "HKCU\Environment" /v Path 2^>nul') do set "USER_PATH=%%b"
+    set "PATH=%USER_PATH%;%PATH%"
+
+    REM Limpiar instalador
+    del "%TEMP%\python-installer.exe" >nul 2>&1
+
+    REM Verificar instalacion
+    python --version >nul 2>&1
+    if errorlevel 1 (
+        echo ERROR: Python se instalo pero no se encuentra en PATH.
+        echo Por favor reinicie la terminal e intente de nuevo.
+        pause
+        exit /b 1
+    )
+    echo Python instalado correctamente!
+    echo.
 )
 
 echo [1/4] Python encontrado:
