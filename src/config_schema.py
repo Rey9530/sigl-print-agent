@@ -69,7 +69,7 @@ class NetworkConfig(BaseModel):
 
 class PrinterConfig(BaseModel):
     """Configuracion de la impresora"""
-    type: Literal["escpos", "zebra"] = Field(default="escpos", description="Tipo de impresora")
+    type: Literal["escpos", "zebra", "tsc"] = Field(default="escpos", description="Tipo de impresora")
     connection: Literal["usb", "serial", "network"] = Field(default="usb", description="Tipo de conexion")
     usb: Optional[UsbConfig] = None
     serial: Optional[SerialConfig] = None

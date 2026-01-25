@@ -64,6 +64,7 @@ KNOWN_PRINTER_VENDORS = {
     0x067b: "Prolific (USB-Serial)",
     0x10c4: "Silicon Labs (USB-Serial)",
     0x0403: "FTDI (USB-Serial)",
+    0x1203: "TSC",
 }
 
 # Device classes de impresoras

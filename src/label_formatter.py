@@ -144,3 +144,61 @@ class LabelFormatter:
 ^FO120,380^A0N,18,18^FD{fecha_formateada}^FS
 ^XZ"""
         return zpl
+
+    def format_tspl(
+        self,
+        codigo_rastreo: str,
+        cliente: Optional[str] = None,
+        telefono: Optional[str] = None,
+        destino: Optional[str] = None,
+        vendedor: Optional[str] = None,
+        punto_nombre: Optional[str] = None,
+        fecha: Optional[str] = None,
+    ) -> str:
+        """
+        Genera codigo TSPL para impresoras TSC.
+        Las coordenadas estan calibradas para etiquetas de 50x25mm a 203 dpi
+        """
+        # Formatear fecha
+        if fecha:
+            try:
+                dt = datetime.fromisoformat(fecha.replace("Z", "+00:00"))
+                fecha_formateada = dt.strftime("%d/%m/%Y %H:%M")
+            except (ValueError, AttributeError):
+                fecha_formateada = fecha
+        else:
+            fecha_formateada = datetime.now().strftime("%d/%m/%Y %H:%M")
+
+        # Limpiar valores None y truncar
+        cliente = (cliente or "")[:25]
+        telefono = (telefono or "")[:15]
+        destino = (destino or "")[:25]
+        vendedor = (vendedor or "")[:25]
+        punto_nombre = (punto_nombre or "SIGL")[:20]
+
+        # Construir TSPL
+        # SIZE: ancho x alto en mm
+        # GAP: espacio entre etiquetas
+        # DIRECTION: 1 = normal
+        # CLS: limpiar buffer
+        # TEXT x,y,"font",rotation,x-mul,y-mul,"contenido"
+        # BARCODE x,y,"tipo",altura,legible,rotacion,estrecho,ancho,"datos"
+        # PRINT: numero de copias
+        tspl = f"""SIZE 50 mm, 25 mm
+GAP 3 mm, 0 mm
+DIRECTION 1
+CLS
+TEXT 20,10,"3",0,1,1,"SIGL ENCOMIENDAS"
+TEXT 20,35,"2",0,1,1,"{punto_nombre}"
+TEXT 20,55,"1",0,1,1,"--------------------------------"
+TEXT 80,75,"4",0,1,1,"{codigo_rastreo}"
+BARCODE 60,100,"128",50,1,0,2,2,"{codigo_rastreo}"
+TEXT 20,160,"2",0,1,1,"Cliente: {cliente}"
+TEXT 20,180,"2",0,1,1,"Tel: {telefono}"
+TEXT 20,200,"2",0,1,1,"Destino: {destino}"
+TEXT 20,220,"2",0,1,1,"Vendedor: {vendedor}"
+TEXT 20,240,"1",0,1,1,"--------------------------------"
+TEXT 100,255,"2",0,1,1,"{fecha_formateada}"
+PRINT 1
+"""
+        return tspl

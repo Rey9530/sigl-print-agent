@@ -63,7 +63,7 @@ def generate_yaml_content(config: dict) -> str:
         f"  id: {config['punto']['id']}",
         "",
         "printer:",
-        f"  # Tipo de impresora: escpos | zebra",
+        f"  # Tipo de impresora: escpos | zebra | tsc",
         f"  type: \"{config['printer']['type']}\"",
         f"  # Tipo de conexion: usb | serial | network",
         f"  connection: \"{config['printer']['connection']}\"",

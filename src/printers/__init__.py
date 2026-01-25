@@ -5,6 +5,7 @@ Modulo de impresoras para el Print Agent
 from .base_printer import BasePrinter
 from .escpos_printer import EscPosPrinter
 from .zebra_printer import ZebraPrinter
+from .tsc_printer import TscPrinter
 
 
 def create_printer(config: dict):
@@ -33,8 +34,15 @@ def create_printer(config: dict):
             network_config=config.get("network", {}),
             serial_config=config.get("serial", {}),
         )
+    elif printer_type == "tsc":
+        return TscPrinter(
+            connection_type=connection,
+            usb_config=config.get("usb", {}),
+            network_config=config.get("network", {}),
+            serial_config=config.get("serial", {}),
+        )
     else:
         raise ValueError(f"Tipo de impresora no soportado: {printer_type}")
 
 
-__all__ = ["BasePrinter", "EscPosPrinter", "ZebraPrinter", "create_printer"]
+__all__ = ["BasePrinter", "EscPosPrinter", "ZebraPrinter", "TscPrinter", "create_printer"]
