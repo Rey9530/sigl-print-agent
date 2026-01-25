@@ -49,7 +49,7 @@ class UsbConfig(BaseModel):
 
 class SerialConfig(BaseModel):
     """Configuracion para conexion serial"""
-    port: str = Field(description="Puerto serial (COM1, /dev/ttyUSB0, etc)")
+    port: str = Field(description="Puerto serial (COM1, COM2, etc)")
     baudrate: int = Field(default=9600, description="Velocidad de baudios")
 
     @field_validator('baudrate')
@@ -67,13 +67,19 @@ class NetworkConfig(BaseModel):
     port: int = Field(default=9100, ge=1, le=65535, description="Puerto de impresion")
 
 
+class WindowsConfig(BaseModel):
+    """Configuracion para conexion via Windows spooler"""
+    printer_name: str = Field(min_length=1, description="Nombre de la impresora en Windows")
+
+
 class PrinterConfig(BaseModel):
     """Configuracion de la impresora"""
     type: Literal["escpos", "zebra", "tsc"] = Field(default="escpos", description="Tipo de impresora")
-    connection: Literal["usb", "serial", "network"] = Field(default="usb", description="Tipo de conexion")
+    connection: Literal["usb", "serial", "network", "windows"] = Field(default="usb", description="Tipo de conexion")
     usb: Optional[UsbConfig] = None
     serial: Optional[SerialConfig] = None
     network: Optional[NetworkConfig] = None
+    windows: Optional[WindowsConfig] = None
 
     @model_validator(mode='after')
     def validate_connection_config(self):
@@ -84,6 +90,8 @@ class PrinterConfig(BaseModel):
             raise ValueError('Configuracion serial requerida cuando connection=serial')
         if self.connection == 'network' and self.network is None:
             raise ValueError('Configuracion network requerida cuando connection=network')
+        if self.connection == 'windows' and self.windows is None:
+            raise ValueError('Configuracion windows requerida cuando connection=windows')
         return self
 
 
@@ -119,7 +127,7 @@ class Config(BaseModel):
 
         # Eliminar configuraciones de conexion no usadas
         connection = data['printer']['connection']
-        for conn_type in ['usb', 'serial', 'network']:
+        for conn_type in ['usb', 'serial', 'network', 'windows']:
             if conn_type != connection:
                 data['printer'][conn_type] = None
 
@@ -149,6 +157,8 @@ def create_default_config(
         printer_config["serial"] = kwargs.get("serial", {"port": "COM1", "baudrate": 9600})
     elif connection == "network":
         printer_config["network"] = kwargs.get("network", {"host": "192.168.1.100", "port": 9100})
+    elif connection == "windows":
+        printer_config["windows"] = kwargs.get("windows", {"printer_name": ""})
 
     return Config(
         server=ServerConfig(**kwargs.get("server", {})),

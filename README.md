@@ -24,31 +24,7 @@ Agente de impresion automatica de etiquetas para el sistema logistico de encomie
   - `pillow` - Procesamiento de imagenes para codigos de barras
   - `pyserial` - Comunicacion serial (opcional)
 
-### Permisos en Linux
-
-Para acceder a impresoras USB/Serial, agregue su usuario a los grupos necesarios:
-
-```bash
-sudo usermod -a -G lp $USER
-sudo usermod -a -G dialout $USER
-```
-
-Luego cierre sesion y vuelva a iniciar.
-
 ## Instalacion
-
-### Linux/macOS
-
-```bash
-# Clonar o copiar el proyecto
-cd print-agent
-
-# Ejecutar instalador
-chmod +x install.sh
-./install.sh
-```
-
-### Windows
 
 ```batch
 # Abrir CMD o PowerShell en el directorio
@@ -101,7 +77,6 @@ El instalador:
 1. Verifica que Python 3.8+ este instalado
 2. Crea un entorno virtual (`venv`)
 3. Instala las dependencias desde `requirements.txt`
-4. Muestra instrucciones para configurar permisos (Linux)
 
 ## Configurador
 
@@ -109,12 +84,6 @@ El agente incluye un configurador visual que facilita la configuracion inicial y
 
 ### Ejecutar el Configurador
 
-**Linux/macOS:**
-```bash
-./configure.sh
-```
-
-**Windows:**
 ```batch
 configure.bat
 ```
@@ -155,29 +124,12 @@ El asistente CLI guia paso a paso:
 4. Prueba de conexion (opcional)
 5. Guardar configuracion
 
-### Opciones de Linea de Comandos
-
-```bash
-./configure.sh [opcion]
-
-Opciones:
-  --cli, -c    Usar wizard CLI directamente
-  --web, -w    Usar interfaz web directamente
-  --reset, -r  Restaurar configuracion por defecto
-  --help, -h   Mostrar ayuda
-```
-
 ### Restaurar Configuracion
 
 Si algo falla o desea empezar de cero:
 
 **Desde el menu:**
 - Seleccionar opcion 3 en el menu principal
-
-**Desde linea de comandos:**
-```bash
-./configure.sh --reset
-```
 
 **Desde interfaz web:**
 - Click en boton "Restaurar Valores por Defecto"
@@ -217,7 +169,7 @@ printer:
 
   # Configuracion serial
   serial:
-    port: "COM1"        # Windows: COM1, Linux: /dev/ttyUSB0
+    port: "COM1"
     baudrate: 9600
 
   # Configuracion de red
@@ -252,8 +204,7 @@ printer:
 ```
 
 Para encontrar Vendor ID y Product ID:
-- **Windows**: Device Manager > Impresora > Properties > Details > Hardware IDs
-- **Linux**: Ejecutar `lsusb`
+- Device Manager > Impresora > Properties > Details > Hardware IDs
 
 #### Impresora Serial
 
@@ -262,8 +213,7 @@ printer:
   type: "escpos"
   connection: "serial"
   serial:
-    port: "COM3"           # Windows
-    # port: "/dev/ttyUSB0" # Linux
+    port: "COM3"
     baudrate: 9600
 ```
 
@@ -293,12 +243,6 @@ printer:
 
 ### Ejecutar el Agente
 
-**Linux/macOS:**
-```bash
-./run.sh
-```
-
-**Windows:**
 ```batch
 run.bat
 ```
@@ -364,16 +308,13 @@ print-agent/
 │   └── templates/
 │       └── config.html      # Interfaz web del configurador
 ├── requirements.txt         # Dependencias Python
-├── install.sh               # Instalador Linux/macOS
 ├── install.bat              # Instalador Windows
-├── configure.sh             # Configurador Linux/macOS
 ├── configure.bat            # Configurador Windows
-├── run.sh                   # Ejecutor Linux/macOS
 ├── run.bat                  # Ejecutor Windows
-├── run-hidden.vbs           # Ejecutor sin ventana (Windows)
-├── setup-and-run.bat        # Setup completo + inicio (Windows)
-├── install-autostart.bat    # Instalar inicio automatico (Windows)
-├── uninstall-autostart.bat  # Desinstalar inicio automatico (Windows)
+├── run-hidden.vbs           # Ejecutor sin ventana
+├── setup-and-run.bat        # Setup completo + inicio
+├── install-autostart.bat    # Instalar inicio automatico
+├── uninstall-autostart.bat  # Desinstalar inicio automatico
 └── README.md                # Este archivo
 ```
 
@@ -463,32 +404,26 @@ La etiqueta ZPL esta calibrada para etiquetas de 50x25mm e incluye:
 ### Error: "No se encontro el archivo config/config.yaml"
 
 **Opcion 1 - Usar el configurador (recomendado):**
-```bash
-./configure.sh      # Linux/Mac
-configure.bat       # Windows
+```batch
+configure.bat
 ```
 
 **Opcion 2 - Restaurar valores por defecto:**
-```bash
-./configure.sh --reset
-```
+Usar la opcion 3 en el menu del configurador.
 
 **Opcion 3 - Copiar manualmente:**
-```bash
-cp config/config.yaml.default config/config.yaml
-# Editar con sus valores
-nano config/config.yaml  # Linux/Mac
-notepad config/config.yaml  # Windows
+```batch
+copy config\config.yaml.default config\config.yaml
+notepad config\config.yaml
 ```
 
 ### Error: "Error al inicializar impresora"
 
 El agente continuara en **modo simulacion**. Verifique:
 
-1. **USB**: Vendor ID y Product ID correctos (`lsusb` en Linux)
-2. **Permisos**: Usuario en grupos `lp` y `dialout` (Linux)
-3. **Conexion**: Cable USB/Serial conectado correctamente
-4. **Red**: IP y puerto de la impresora accesibles
+1. **USB**: Vendor ID y Product ID correctos (Device Manager)
+2. **Conexion**: Cable USB/Serial conectado correctamente
+3. **Red**: IP y puerto de la impresora accesibles
 
 ### Error: "Error de conexion WebSocket"
 
@@ -511,29 +446,9 @@ El agente continuara en **modo simulacion**. Verifique:
 3. Use `logging.level: DEBUG` para ver todos los eventos WebSocket
 4. Pruebe con un cliente Socket.IO de prueba
 
-### Impresora USB no detectada (Linux)
-
-```bash
-# Verificar que la impresora aparece
-lsusb
-
-# Agregar regla udev para acceso sin root
-sudo nano /etc/udev/rules.d/99-escpos.rules
-
-# Agregar linea (reemplazar VENDOR_ID y PRODUCT_ID):
-SUBSYSTEM=="usb", ATTR{idVendor}=="04b8", ATTR{idProduct}=="0202", MODE="0666"
-
-# Recargar reglas
-sudo udevadm control --reload-rules
-sudo udevadm trigger
-```
-
 ## Detener el Agente
 
-- **Linux/macOS**: `Ctrl+C` en la terminal
-- **Windows**: `Ctrl+C` en CMD/PowerShell
-
-El agente realizara un cierre graceful, esperando que la cola de impresion se vacie.
+Presione `Ctrl+C` en CMD/PowerShell. El agente realizara un cierre graceful, esperando que la cola de impresion se vacie.
 
 ## Inicio Automatico en Windows
 

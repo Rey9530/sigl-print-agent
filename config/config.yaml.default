@@ -21,18 +21,16 @@ printer:
   # Configuracion USB (para impresoras termicas ESC/POS)
   usb:
     # Vendor ID y Product ID de la impresora
-    # Para encontrar estos valores en Windows:
+    # Para encontrar estos valores:
     #   1. Abrir Device Manager
     #   2. Buscar la impresora en "Printers" o "USB devices"
     #   3. Click derecho > Properties > Details > Hardware IDs
-    # Para encontrar en Linux:
-    #   lsusb
     vendor_id: 0x04b8  # Epson
     product_id: 0x0202  # TM-T88
 
   # Configuracion serial (si connection: serial)
   serial:
-    port: "COM1"  # Windows: COM1, COM2, etc. Linux: /dev/ttyUSB0
+    port: "COM1"  # COM1, COM2, etc.
     baudrate: 9600
 
   # Configuracion de red (si connection: network)

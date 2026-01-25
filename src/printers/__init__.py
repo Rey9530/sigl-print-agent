@@ -40,6 +40,7 @@ def create_printer(config: dict):
             usb_config=config.get("usb", {}),
             network_config=config.get("network", {}),
             serial_config=config.get("serial", {}),
+            windows_config=config.get("windows", {}),
         )
     else:
         raise ValueError(f"Tipo de impresora no soportado: {printer_type}")

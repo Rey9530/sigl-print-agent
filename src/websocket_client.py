@@ -30,8 +30,8 @@ class WebSocketClient:
             reconnection_attempts=0,  # Intentos infinitos
             reconnection_delay=1,
             reconnection_delay_max=30,
-            logger=False,
-            engineio_logger=False,
+            logger=True,
+            engineio_logger=True,
         )
 
         # Registrar handlers de eventos
@@ -39,42 +39,65 @@ class WebSocketClient:
 
     def _setup_handlers(self):
         """Configura los manejadores de eventos Socket.IO"""
+        print(f"[DEBUG] Configurando handlers para namespace: {self.namespace}")
+        print(f"[DEBUG] Punto ID: {self.punto_id}")
 
-        @self.sio.event
-        def connect():
+        # Definir handlers como métodos del closure con referencia a self
+        def on_connect():
+            print("=" * 50)
+            print(">>> CONECTADO AL SERVIDOR WEBSOCKET <<<")
+            print(f">>> Namespace: {self.namespace}")
+            print(f">>> Escuchando: punto:{self.punto_id}:imprimir-etiqueta")
+            print("=" * 50)
             self.connected = True
-            logger.info("Conectado al servidor WebSocket")
-            logger.info(f"Escuchando eventos para punto:{self.punto_id}:imprimir-etiqueta")
 
-        @self.sio.event
-        def disconnect():
+        def on_disconnect():
+            print(">>> DESCONECTADO DEL SERVIDOR <<<")
             self.connected = False
-            logger.warning("Desconectado del servidor WebSocket")
 
-        @self.sio.event
-        def connect_error(data):
-            logger.error(f"Error de conexion WebSocket: {data}")
+        def on_connect_error(data):
+            print(f">>> ERROR DE CONEXION: {data} <<<")
 
-        # Evento de impresion de etiqueta para este punto
-        evento_impresion = f"punto:{self.punto_id}:imprimir-etiqueta"
-
-        @self.sio.on(evento_impresion)
         def on_imprimir_etiqueta(data):
-            logger.info(f"Recibido evento de impresion: {data.get('codigo_rastreo', 'N/A')}")
+            print("=" * 50)
+            print(">>> EVENTO DE IMPRESION RECIBIDO! <<<")
+            print(f">>> Codigo rastreo: {data.get('codigo_rastreo', 'N/A')}")
+            print(f">>> Cliente: {data.get('cliente', 'N/A')}")
+            print("=" * 50)
             self._handle_print_label(data)
 
-        # Tambien escuchar eventos generales (para debugging)
-        @self.sio.on("*")
-        def catch_all(event, data):
-            if event.startswith(f"punto:{self.punto_id}"):
-                logger.debug(f"Evento recibido: {event}")
+        def on_catch_all(event, data):
+            print(f">>> [CATCH-ALL] Evento: {event} <<<")
+
+        # Registrar handlers usando .on() directamente
+        evento_impresion = f"punto:{self.punto_id}:imprimir-etiqueta"
+
+        print(f"[DEBUG] Registrando handler 'connect' en namespace '{self.namespace}'")
+        self.sio.on('connect', on_connect, namespace=self.namespace)
+
+        print(f"[DEBUG] Registrando handler 'disconnect' en namespace '{self.namespace}'")
+        self.sio.on('disconnect', on_disconnect, namespace=self.namespace)
+
+        print(f"[DEBUG] Registrando handler 'connect_error' en namespace '{self.namespace}'")
+        self.sio.on('connect_error', on_connect_error, namespace=self.namespace)
+
+        print(f"[DEBUG] Registrando handler '{evento_impresion}' en namespace '{self.namespace}'")
+        self.sio.on(evento_impresion, on_imprimir_etiqueta, namespace=self.namespace)
+
+        print(f"[DEBUG] Registrando handler '*' (catch-all) en namespace '{self.namespace}'")
+        self.sio.on('*', on_catch_all, namespace=self.namespace)
+
+        # Verificar que los handlers se registraron
+        print(f"[DEBUG] Handlers en el cliente: {self.sio.handlers}")
+        print("[DEBUG] Setup de handlers completado")
 
     def _handle_print_label(self, data: dict):
         """Procesa un evento de impresion de etiqueta"""
+        print(f"[DEBUG] _handle_print_label llamado con: {data.get('codigo_rastreo')}")
         try:
             # Validar datos minimos
             if not data.get("codigo_rastreo"):
-                logger.error("Evento de impresion sin codigo_rastreo, ignorando")
+                print("[DEBUG] ERROR: Sin codigo_rastreo, ignorando")
                 return
 
             # Crear trabajo de impresion
@@ -88,8 +111,10 @@ class WebSocketClient:
                 "fecha": data.get("fecha"),
             }
 
+            print(f"[DEBUG] Agregando trabajo a la cola: {print_job}")
             # Agregar a la cola de impresion
             self.print_queue.add_job(print_job)
+            print(f"[DEBUG] Trabajo agregado exitosamente")
             logger.info(f"Trabajo de impresion agregado a la cola: {print_job['codigo_rastreo']}")
 
         except Exception as e:

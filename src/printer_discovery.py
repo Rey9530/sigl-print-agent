@@ -49,6 +49,20 @@ class SerialPort:
         return self.device
 
 
+@dataclass
+class WindowsPrinter:
+    """Informacion de una impresora de Windows (spooler)"""
+    name: str
+    description: Optional[str] = None
+    is_default: bool = False
+
+    @property
+    def display_name(self) -> str:
+        if self.description and self.description != self.name:
+            return f"{self.name} - {self.description}"
+        return self.name
+
+
 # Vendor IDs conocidos de impresoras termicas/POS
 KNOWN_PRINTER_VENDORS = {
     0x04b8: "Epson",
@@ -151,59 +165,9 @@ def discover_usb_printers() -> list[UsbPrinter]:
     return printers
 
 
-def discover_usb_printers_fallback() -> list[UsbPrinter]:
-    """
-    Metodo alternativo para detectar impresoras USB usando lsusb en Linux.
-    Usado cuando pyusb no esta disponible o falla.
-    """
-    import subprocess
-    import re
-
-    printers = []
-
-    if sys.platform != "linux":
-        return printers
-
-    try:
-        result = subprocess.run(
-            ["lsusb"],
-            capture_output=True,
-            text=True,
-            timeout=5
-        )
-
-        if result.returncode != 0:
-            return printers
-
-        # Parsear output de lsusb
-        # Formato: Bus XXX Device XXX: ID XXXX:XXXX Manufacturer Product
-        pattern = r"ID ([0-9a-fA-F]{4}):([0-9a-fA-F]{4})\s*(.*)"
-
-        for line in result.stdout.splitlines():
-            match = re.search(pattern, line)
-            if match:
-                vendor_id = int(match.group(1), 16)
-                product_id = int(match.group(2), 16)
-                description = match.group(3).strip()
-
-                # Filtrar por vendors conocidos
-                if vendor_id in KNOWN_PRINTER_VENDORS:
-                    printers.append(UsbPrinter(
-                        vendor_id=vendor_id,
-                        product_id=product_id,
-                        manufacturer=KNOWN_PRINTER_VENDORS.get(vendor_id),
-                        product=description if description else None
-                    ))
-
-    except Exception:
-        pass
-
-    return printers
-
-
 def discover_serial_ports() -> list[SerialPort]:
     """
-    Lista puertos seriales disponibles (COM en Windows, ttyUSB/ttyACM en Linux).
+    Lista puertos seriales disponibles (COM1, COM2, etc.).
     """
     ports = []
 
@@ -262,17 +226,69 @@ def test_usb_printer(vendor_id: int, product_id: int) -> bool:
         return False
 
 
+def discover_windows_printers() -> list[WindowsPrinter]:
+    """
+    Detecta impresoras instaladas en Windows via spooler.
+    Retorna lista vacia en otros sistemas operativos.
+    """
+    printers = []
+
+    if sys.platform != "win32":
+        return printers
+
+    try:
+        import win32print
+    except ImportError:
+        # pywin32 no instalado
+        return printers
+
+    try:
+        # Obtener impresora por defecto
+        default_printer = win32print.GetDefaultPrinter()
+    except Exception:
+        default_printer = None
+
+    try:
+        # Enumerar impresoras locales y de red
+        flags = win32print.PRINTER_ENUM_LOCAL | win32print.PRINTER_ENUM_CONNECTIONS
+        for printer_info in win32print.EnumPrinters(flags):
+            # printer_info = (flags, description, name, comment)
+            flags_val, desc, name, comment = printer_info
+            printers.append(WindowsPrinter(
+                name=name,
+                description=desc if desc else comment,
+                is_default=(name == default_printer)
+            ))
+    except Exception:
+        pass
+
+    return printers
+
+
+def test_windows_printer(printer_name: str) -> bool:
+    """
+    Prueba si una impresora de Windows esta accesible.
+    """
+    if sys.platform != "win32":
+        return False
+
+    try:
+        import win32print
+        hPrinter = win32print.OpenPrinter(printer_name)
+        win32print.ClosePrinter(hPrinter)
+        return True
+    except Exception:
+        return False
+
+
 def discover_all() -> dict:
     """
     Descubre todos los dispositivos de impresion disponibles.
     Retorna un diccionario con las impresoras encontradas.
     """
-    # Intentar primero con pyusb, luego fallback
     usb_printers = discover_usb_printers()
-    if not usb_printers and sys.platform == "linux":
-        usb_printers = discover_usb_printers_fallback()
-
     serial_ports = discover_serial_ports()
+    windows_printers = discover_windows_printers()
 
     return {
         "usb": [
@@ -296,6 +312,15 @@ def discover_all() -> dict:
                 "display_name": p.display_name
             }
             for p in serial_ports
+        ],
+        "windows": [
+            {
+                "name": p.name,
+                "description": p.description,
+                "is_default": p.is_default,
+                "display_name": p.display_name
+            }
+            for p in windows_printers
         ]
     }
 
@@ -319,3 +344,11 @@ if __name__ == "__main__":
             print(f"  - {p['display_name']}")
     else:
         print("  No se encontraron puertos seriales")
+
+    print("\n=== Impresoras Windows (Spooler) ===")
+    if result["windows"]:
+        for p in result["windows"]:
+            default_str = " [DEFAULT]" if p.get("is_default") else ""
+            print(f"  - {p['display_name']}{default_str}")
+    else:
+        print("  No se encontraron impresoras Windows (o no es Windows)")

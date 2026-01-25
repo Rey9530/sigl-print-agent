@@ -64,7 +64,7 @@ class EscPosPrinter(BasePrinter):
                 self.printer = Usb(vendor_id, product_id)
 
             elif self.connection_type == "serial":
-                port = self.serial_config.get("port", "/dev/ttyUSB0")
+                port = self.serial_config.get("port", "COM1")
                 baudrate = self.serial_config.get("baudrate", 9600)
                 logger.info(f"Conectando a puerto serial {port} @ {baudrate}")
                 self.printer = Serial(devfile=port, baudrate=baudrate)

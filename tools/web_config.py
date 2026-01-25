@@ -20,9 +20,9 @@ sys.path.insert(0, str(BASE_DIR / "src"))
 
 from config_schema import (
     Config, ServerConfig, PuntoConfig, PrinterConfig,
-    UsbConfig, SerialConfig, NetworkConfig, QueueConfig, LoggingConfig
+    UsbConfig, SerialConfig, NetworkConfig, WindowsConfig, QueueConfig, LoggingConfig
 )
-from printer_discovery import discover_all, test_usb_printer, test_serial_port, test_network_printer
+from printer_discovery import discover_all, test_usb_printer, test_serial_port, test_network_printer, test_windows_printer
 
 CONFIG_PATH = BASE_DIR / "config" / "config.yaml"
 DEFAULT_CONFIG_PATH = BASE_DIR / "config" / "config.yaml.default"
@@ -100,6 +100,16 @@ def generate_yaml_content(config: dict) -> str:
             "  network:",
             f"    host: \"{network['host']}\"",
             f"    port: {network['port']}",
+            "",
+        ])
+
+    # Configuracion Windows
+    if config['printer'].get('windows'):
+        windows = config['printer']['windows']
+        lines.extend([
+            "  # Configuracion Windows (spooler)",
+            "  windows:",
+            f"    printer_name: \"{windows['printer_name']}\"",
             "",
         ])
 
@@ -235,7 +245,43 @@ class ConfigHandler(SimpleHTTPRequestHandler):
                 if host:
                     success = test_network_printer(host, port)
 
+            elif connection_type == 'windows':
+                printer_name = data.get('printer_name')
+                if printer_name:
+                    success = test_windows_printer(printer_name)
+
             self.send_json_response({'success': success})
+
+        elif path == '/api/test-websocket':
+            # API: Probar conexion WebSocket al servidor
+            server_url = data.get('url', '')
+            namespace = data.get('namespace', '/recepciones')
+
+            if not server_url:
+                self.send_json_response({
+                    'success': False,
+                    'message': 'URL del servidor no proporcionada'
+                }, 400)
+                return
+
+            try:
+                import socketio
+                sio = socketio.Client()
+
+                # Intentar conectar con timeout
+                sio.connect(server_url, namespaces=[namespace], wait_timeout=5)
+                sio.disconnect()
+
+                self.send_json_response({
+                    'success': True,
+                    'message': f'Conexion exitosa a {server_url}{namespace}'
+                })
+
+            except Exception as e:
+                self.send_json_response({
+                    'success': False,
+                    'message': f'No se pudo conectar: {str(e)}'
+                })
 
         elif path == '/api/save-config':
             # API: Guardar configuracion
@@ -260,6 +306,10 @@ class ConfigHandler(SimpleHTTPRequestHandler):
                     printer_data['network'] = {
                         'host': data.get('network_host', '192.168.1.100'),
                         'port': int(data.get('network_port', 9100)),
+                    }
+                elif printer_data['connection'] == 'windows':
+                    printer_data['windows'] = {
+                        'printer_name': data.get('windows_printer_name', ''),
                     }
 
                 config = Config(

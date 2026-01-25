@@ -219,10 +219,10 @@ def run_cli_wizard():
                 selected = serial_ports[choice - 1]
                 port = selected["device"]
             else:
-                port = get_input("  Puerto serial", "COM1" if sys.platform == "win32" else "/dev/ttyUSB0")
+                port = get_input("  Puerto serial", "COM1")
         else:
             print("  No se encontraron puertos seriales.")
-            port = get_input("  Puerto serial", "COM1" if sys.platform == "win32" else "/dev/ttyUSB0")
+            port = get_input("  Puerto serial", "COM1")
 
         print()
         print("  Velocidades de baudios comunes:")
@@ -307,8 +307,7 @@ def run_cli_wizard():
         print(f"  Configuracion guardada en: {CONFIG_PATH}")
         print()
         print("  Para iniciar el agente, ejecute:")
-        print("    ./run.sh (Linux/Mac)")
-        print("    run.bat (Windows)")
+        print("    run.bat")
         print()
 
     except Exception as e:

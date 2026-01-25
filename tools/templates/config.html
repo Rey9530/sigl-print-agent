@@ -314,6 +314,11 @@
                     <label for="namespace">Namespace WebSocket</label>
                     <input type="text" id="namespace" name="namespace" value="/recepciones" required>
                 </div>
+                <button type="button" class="btn btn-secondary" onclick="testWebSocket()">
+                    <span id="wsSpinner" class="loading hidden"></span>
+                    <span id="wsText">Probar Conexion WebSocket</span>
+                </button>
+                <div id="wsStatus" class="status"></div>
             </div>
 
             <!-- Punto de Servicio -->
@@ -345,6 +350,7 @@
                             <option value="usb">USB</option>
                             <option value="serial">Serial (COM/ttyUSB)</option>
                             <option value="network">Red (TCP/IP)</option>
+                            <option value="windows">Windows (Spooler)</option>
                         </select>
                     </div>
                 </div>
@@ -382,7 +388,7 @@
                     <div class="form-row">
                         <div class="form-group">
                             <label for="serialPort">Puerto</label>
-                            <input type="text" id="serialPort" name="serial_port" value="COM1" placeholder="COM1 o /dev/ttyUSB0">
+                            <input type="text" id="serialPort" name="serial_port" value="COM1" placeholder="COM1, COM2, etc.">
                         </div>
                         <div class="form-group">
                             <label for="serialBaudrate">Velocidad (Baudios)</label>
@@ -408,6 +414,22 @@
                             <label for="networkPort">Puerto</label>
                             <input type="number" id="networkPort" name="network_port" value="9100" min="1" max="65535">
                         </div>
+                    </div>
+                </div>
+
+                <!-- Windows Options -->
+                <div id="windowsOptions" class="connection-options">
+                    <button type="button" class="btn btn-secondary discover-btn" onclick="discoverWindowsPrinters()">
+                        <span id="windowsSpinner" class="loading hidden"></span>
+                        <span id="windowsText">Detectar Impresoras Windows</span>
+                    </button>
+
+                    <div id="windowsList" class="printer-list hidden"></div>
+
+                    <div class="form-group">
+                        <label for="windowsPrinterName">Nombre de Impresora</label>
+                        <input type="text" id="windowsPrinterName" name="windows_printer_name" placeholder="Ej: TSCTE200">
+                        <div class="hint">Nombre exacto de la impresora como aparece en Windows</div>
                     </div>
                 </div>
 
@@ -480,6 +502,45 @@
             const content = document.getElementById('advancedOptions');
             header.classList.toggle('active');
             content.classList.toggle('show');
+        }
+
+        // Probar conexion WebSocket
+        async function testWebSocket() {
+            const spinner = document.getElementById('wsSpinner');
+            const text = document.getElementById('wsText');
+            const status = document.getElementById('wsStatus');
+
+            spinner.classList.remove('hidden');
+            text.textContent = 'Probando...';
+            status.className = 'status info';
+            status.textContent = 'Conectando al servidor...';
+            status.style.display = 'block';
+
+            const url = document.getElementById('serverUrl').value;
+            const namespace = document.getElementById('namespace').value;
+
+            try {
+                const response = await fetch('/api/test-websocket', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url, namespace })
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    status.className = 'status success';
+                    status.textContent = result.message;
+                } else {
+                    status.className = 'status error';
+                    status.textContent = result.message;
+                }
+            } catch (e) {
+                status.className = 'status error';
+                status.textContent = 'Error al probar conexion: ' + e.message;
+            }
+
+            spinner.classList.add('hidden');
+            text.textContent = 'Probar Conexion WebSocket';
         }
 
         // Detectar impresoras USB
@@ -567,6 +628,48 @@
             document.getElementById('serialPort').value = port;
         }
 
+        // Detectar impresoras de Windows
+        async function discoverWindowsPrinters() {
+            const spinner = document.getElementById('windowsSpinner');
+            const text = document.getElementById('windowsText');
+            const list = document.getElementById('windowsList');
+
+            spinner.classList.remove('hidden');
+            text.textContent = 'Buscando...';
+
+            try {
+                const response = await fetch('/api/discover-printers');
+                const data = await response.json();
+
+                if (data.windows && data.windows.length > 0) {
+                    list.innerHTML = data.windows.map((p, i) => `
+                        <div class="printer-item" onclick="selectWindowsPrinter(${i}, '${p.name.replace(/'/g, "\\'")}')">
+                            <div class="name">${p.display_name}${p.is_default ? ' [DEFAULT]' : ''}</div>
+                            <div class="details">${p.description || 'Impresora de Windows'}</div>
+                        </div>
+                    `).join('');
+                    list.classList.remove('hidden');
+                } else {
+                    list.innerHTML = '<div class="printer-item">No se encontraron impresoras Windows</div>';
+                    list.classList.remove('hidden');
+                }
+            } catch (e) {
+                list.innerHTML = '<div class="printer-item">Error al buscar impresoras</div>';
+                list.classList.remove('hidden');
+            }
+
+            spinner.classList.add('hidden');
+            text.textContent = 'Detectar Impresoras Windows';
+        }
+
+        // Seleccionar impresora Windows
+        function selectWindowsPrinter(index, printerName) {
+            document.querySelectorAll('#windowsList .printer-item').forEach((el, i) => {
+                el.classList.toggle('selected', i === index);
+            });
+            document.getElementById('windowsPrinterName').value = printerName;
+        }
+
         // Probar conexion
         async function testConnection() {
             const spinner = document.getElementById('testSpinner');
@@ -591,6 +694,8 @@
             } else if (connection === 'network') {
                 data.host = document.getElementById('networkHost').value;
                 data.port = parseInt(document.getElementById('networkPort').value);
+            } else if (connection === 'windows') {
+                data.printer_name = document.getElementById('windowsPrinterName').value;
             }
 
             try {
@@ -643,7 +748,7 @@
                         Configuracion guardada correctamente!<br>
                         <small>Archivo: ${result.path}</small><br><br>
                         <strong>El servidor de configuracion se cerrara en 3 segundos.</strong><br>
-                        <small>Ejecute ./run.sh (Linux/Mac) o run.bat (Windows) para iniciar el agente.</small>
+                        <small>Ejecute run.bat para iniciar el agente.</small>
                     `;
 
                     // Cerrar servidor despues de 3 segundos
@@ -753,6 +858,10 @@
                 if (c.printer.network) {
                     document.getElementById('networkHost').value = c.printer.network.host || '192.168.1.100';
                     document.getElementById('networkPort').value = c.printer.network.port || 9100;
+                }
+
+                if (c.printer.windows) {
+                    document.getElementById('windowsPrinterName').value = c.printer.windows.printer_name || '';
                 }
             }
 

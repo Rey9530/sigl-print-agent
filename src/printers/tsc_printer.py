@@ -1,11 +1,12 @@
 """
 Impresora TSC TSPL
-Soporta conexion USB, serial y red
+Soporta conexion USB, serial, red y Windows (spooler)
 Compatible con TSC TE200 y modelos similares
 """
 
 import logging
 import socket
+import sys
 from typing import Optional
 
 from .base_printer import BasePrinter
@@ -28,6 +29,7 @@ class TscPrinter(BasePrinter):
         usb_config: dict = None,
         network_config: dict = None,
         serial_config: dict = None,
+        windows_config: dict = None,
         use_zpl_emulation: bool = False,
     ):
         super().__init__()
@@ -35,11 +37,13 @@ class TscPrinter(BasePrinter):
         self.usb_config = usb_config or {}
         self.network_config = network_config or {}
         self.serial_config = serial_config or {}
+        self.windows_config = windows_config or {}
         self.use_zpl_emulation = use_zpl_emulation
         self.socket = None
         self.serial_port = None
         self.usb_device = None
         self.usb_endpoint_out = None
+        self.windows_printer_name = None
         self.formatter = LabelFormatter()
 
         # Conectar automaticamente
@@ -80,6 +84,9 @@ class TscPrinter(BasePrinter):
                 self.connected = True
                 logger.info("Impresora TSC conectada exitosamente (serial)")
 
+            elif self.connection_type == "windows":
+                self._connect_windows()
+
             else:
                 raise ValueError(
                     f"Tipo de conexion no soportado para TSC: {self.connection_type}"
@@ -89,6 +96,33 @@ class TscPrinter(BasePrinter):
             self.connected = False
             logger.error(f"Error al conectar impresora TSC: {e}")
             raise
+
+    def _connect_windows(self):
+        """Conecta a la impresora via Windows Print Spooler"""
+        if sys.platform != "win32":
+            raise RuntimeError("Conexion 'windows' solo disponible en Windows")
+
+        try:
+            import win32print
+        except ImportError:
+            raise RuntimeError("pywin32 no instalado. Ejecute: pip install pywin32")
+
+        printer_name = self.windows_config.get("printer_name", "TSCTE200")
+
+        # Verificar que la impresora existe
+        printers = [p[2] for p in win32print.EnumPrinters(win32print.PRINTER_ENUM_LOCAL | win32print.PRINTER_ENUM_CONNECTIONS)]
+
+        print(f"[TSC] Impresoras disponibles en Windows: {printers}")
+
+        if printer_name not in printers:
+            raise RuntimeError(
+                f"Impresora '{printer_name}' no encontrada. "
+                f"Impresoras disponibles: {printers}"
+            )
+
+        self.windows_printer_name = printer_name
+        self.connected = True
+        print(f"[TSC] Impresora Windows configurada: {printer_name}")
 
     def _connect_usb(self):
         """Conecta a la impresora via USB usando pyusb"""
@@ -232,11 +266,18 @@ class TscPrinter(BasePrinter):
                 )
 
             # Enviar a la impresora
+            print(f"[TSC] Codigo TSPL generado ({len(label_code)} bytes):")
+            print("----- INICIO TSPL -----")
+            print(label_code)
+            print("----- FIN TSPL -----")
+            print(f"[TSC] Enviando a impresora via {self.connection_type}...")
             self._send_data(label_code.encode("utf-8"))
-            logger.debug(f"Etiqueta TSPL enviada: {barcode}")
+            print(f"[TSC] Etiqueta enviada exitosamente: {barcode}")
 
         except Exception as e:
-            logger.error(f"Error al imprimir etiqueta TSPL: {e}")
+            print(f"[TSC] ERROR al imprimir etiqueta: {e}")
+            import traceback
+            traceback.print_exc()
             raise
 
     def print_raw_tspl(self, tspl: str):
@@ -248,16 +289,51 @@ class TscPrinter(BasePrinter):
 
     def _send_data(self, data: bytes):
         """Envia datos a la impresora"""
+        print(f"[TSC] _send_data: {len(data)} bytes")
         try:
             if self.socket:
+                print("[TSC] Enviando via socket...")
                 self.socket.sendall(data)
+                print("[TSC] Socket: datos enviados")
             elif self.serial_port:
-                self.serial_port.write(data)
+                print(f"[TSC] Enviando via serial port: {self.serial_port.name}")
+                bytes_written = self.serial_port.write(data)
+                self.serial_port.flush()
+                print(f"[TSC] Serial: {bytes_written} bytes escritos")
             elif self.usb_endpoint_out:
+                print("[TSC] Enviando via USB...")
                 self.usb_endpoint_out.write(data)
+                print("[TSC] USB: datos enviados")
+            elif self.windows_printer_name:
+                print(f"[TSC] Enviando via Windows Spooler: {self.windows_printer_name}")
+                self._send_windows(data)
+                print("[TSC] Windows: datos enviados")
+            else:
+                print("[TSC] ERROR: No hay conexion activa!")
         except Exception as e:
+            print(f"[TSC] ERROR en _send_data: {e}")
+            import traceback
+            traceback.print_exc()
             self.connected = False
             raise RuntimeError(f"Error al enviar datos a impresora TSC: {e}")
+
+    def _send_windows(self, data: bytes):
+        """Envia datos RAW a la impresora via Windows Print Spooler"""
+        import win32print
+
+        # Abrir la impresora
+        hPrinter = win32print.OpenPrinter(self.windows_printer_name)
+        try:
+            # Iniciar documento RAW
+            hJob = win32print.StartDocPrinter(hPrinter, 1, ("SIGL Label", None, "RAW"))
+            try:
+                win32print.StartPagePrinter(hPrinter)
+                win32print.WritePrinter(hPrinter, data)
+                win32print.EndPagePrinter(hPrinter)
+            finally:
+                win32print.EndDocPrinter(hPrinter)
+        finally:
+            win32print.ClosePrinter(hPrinter)
 
     def is_connected(self) -> bool:
         """Retorna True si la impresora esta conectada"""
@@ -267,6 +343,8 @@ class TscPrinter(BasePrinter):
             return self.connected and self.serial_port is not None
         elif self.connection_type == "usb":
             return self.connected and self.usb_device is not None
+        elif self.connection_type == "windows":
+            return self.connected and self.windows_printer_name is not None
         return False
 
     def calibrate(self):

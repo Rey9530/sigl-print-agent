@@ -66,12 +66,13 @@ class PrintQueue:
     def start(self):
         """Inicia el procesamiento de la cola"""
         if self._running:
+            print("[QUEUE] Ya estaba corriendo")
             return
 
         self._running = True
         self._worker_thread = threading.Thread(target=self._process_queue, daemon=True)
         self._worker_thread.start()
-        logger.info("Cola de impresion iniciada")
+        print("[QUEUE] Cola de impresion iniciada - Worker thread arrancado")
 
     def stop(self):
         """Detiene el procesamiento de la cola"""
@@ -82,13 +83,15 @@ class PrintQueue:
 
     def add_job(self, job_data: dict):
         """Agrega un trabajo a la cola"""
+        print(f"[QUEUE] add_job recibido: {job_data.get('codigo_rastreo')}")
         job = PrintJob.from_dict(job_data)
         self._queue.put(job)
         self._stats["total_jobs"] += 1
-        logger.debug(f"Trabajo agregado: {job.codigo_rastreo}")
+        print(f"[QUEUE] Trabajo en cola. Total: {self._stats['total_jobs']}, Pendientes: {self._queue.qsize()}")
 
     def _process_queue(self):
         """Procesa trabajos de la cola en un loop"""
+        print("[QUEUE] Worker thread iniciado")
         while self._running:
             try:
                 # Obtener trabajo con timeout para poder verificar _running
@@ -97,8 +100,10 @@ class PrintQueue:
                 except queue.Empty:
                     continue
 
+                print(f"[QUEUE] Procesando trabajo: {job.codigo_rastreo}")
                 # Procesar el trabajo
                 success = self._process_job(job)
+                print(f"[QUEUE] Resultado: {'EXITO' if success else 'FALLO'}")
 
                 if success:
                     self._stats["successful"] += 1
@@ -126,8 +131,10 @@ class PrintQueue:
 
     def _process_job(self, job: PrintJob) -> bool:
         """Procesa un trabajo individual de impresion"""
+        print(f"[QUEUE] _process_job: {job.codigo_rastreo}")
         try:
             # Formatear la etiqueta
+            print("[QUEUE] Formateando etiqueta...")
             label_data = self.formatter.format_label(
                 codigo_rastreo=job.codigo_rastreo,
                 cliente=job.cliente,
@@ -137,21 +144,26 @@ class PrintQueue:
                 punto_nombre=job.punto_nombre,
                 fecha=job.fecha,
             )
+            print(f"[QUEUE] Etiqueta formateada: {label_data}")
 
             # Si no hay impresora, simular impresion
             if self.printer is None:
-                logger.info("=== SIMULACION DE IMPRESION ===")
+                print("=== SIMULACION DE IMPRESION (sin impresora) ===")
                 for line in label_data.get("text_lines", []):
-                    logger.info(line)
-                logger.info("=== FIN SIMULACION ===")
+                    print(f"  {line}")
+                print("=== FIN SIMULACION ===")
                 return True
 
             # Imprimir
+            print(f"[QUEUE] Enviando a impresora: {type(self.printer)}")
             self.printer.print_label(label_data)
+            print("[QUEUE] Impresion enviada exitosamente")
             return True
 
         except Exception as e:
-            logger.error(f"Error al procesar trabajo de impresion: {e}")
+            print(f"[QUEUE] ERROR en _process_job: {e}")
+            import traceback
+            traceback.print_exc()
             return False
 
     def get_stats(self) -> dict:

@@ -73,16 +73,16 @@ def main():
     setup_logging(config)
     logger = logging.getLogger("PrintAgent")
 
-    logger.info("Configuracion cargada correctamente")
-    logger.info(f"Servidor: {config['server']['url']}")
-    logger.info(f"Punto de servicio ID: {config['punto']['id']}")
-    logger.info(f"Tipo de impresora: {config['printer']['type']}")
-    logger.info(f"Conexion: {config['printer']['connection']}")
+    print("Configuracion cargada correctamente")
+    print(f"Servidor: {config['server']['url']}")
+    print(f"Punto de servicio ID: {config['punto']['id']}")
+    print(f"Tipo de impresora: {config['printer']['type']}")
+    print(f"Conexion: {config['printer']['connection']}")
 
     # Crear la impresora
     try:
         printer = create_printer(config["printer"])
-        logger.info("Impresora inicializada correctamente")
+        print("Impresora inicializada correctamente")
     except Exception as e:
         logger.error(f"Error al inicializar impresora: {e}")
         logger.warning("Continuando en modo simulacion (sin impresora real)")
@@ -110,7 +110,7 @@ def main():
 
     # Manejador de señales para cierre graceful
     def signal_handler(sig, frame):
-        logger.info("Recibida señal de cierre. Cerrando...")
+        print("Recibida señal de cierre. Cerrando...")
         ws_client.disconnect()
         print_queue.stop()
         sys.exit(0)
@@ -122,11 +122,12 @@ def main():
     print_queue.start()
 
     # Conectar al servidor WebSocket
-    logger.info("Conectando al servidor WebSocket...")
+    print("Conectando al servidor WebSocket...")
+    print("(El mensaje de conexión aparecerá cuando se establezca la conexión)")
     try:
         ws_client.connect()
     except KeyboardInterrupt:
-        logger.info("Interrupcion por teclado. Cerrando...")
+        print("Interrupcion por teclado. Cerrando...")
         ws_client.disconnect()
         print_queue.stop()
 
